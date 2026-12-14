@@ -11,14 +11,16 @@ article{padding:7px 0}section{margin:0 0 20px}nav,.row,#effects{display:flex;gap
 #copy{font-weight:700;background:var(--mint);color:#102522;flex:1;padding:12px}#copy:disabled{opacity:.5;cursor:not-allowed}#msg{margin:8px 0;color:var(--soft)}#result{margin-top:8px}
 @media(max-width:830px){main{display:block;padding:14px 16px}header{position:relative;top:0;min-height:322px;padding:21px;border-radius:19px;margin-bottom:18px}#pic{object-position:50% 52%}h1{font-size:29px}header p{font-size:14px}article{padding-bottom:18px}#sets button{font-size:14px;min-width:92px;padding:10px 2px}h2{font-size:19px}#moves button{font-size:14px;padding:10px}#moves small{font-size:12px}select{max-width:100%}}
 #where{padding:13px 15px;border:1px solid #77c6b6;border-radius:14px;background:#163430;margin-bottom:18px}#where label{display:block;font-weight:650;color:var(--mint)}#location{display:block;margin:8px 0;min-height:58px;width:100%;font-size:16px}#where small{color:#c1ddd6}
+#opening{display:block;margin:0 0 16px;padding:12px 14px;border:1px solid #b2acff6e;border-radius:14px;background:#25263c}#opening[hidden]{display:none}#opening small{color:#dad9ef;margin-top:5px}
 #continuity{margin:12px 0 6px;color:var(--mint)}#cutMenu summary{cursor:pointer;font-size:14px;color:var(--soft)}#cuts label{display:block;padding:5px 0}#cuts input{margin-right:7px}
 </style>
 <main><header><img id="pic" alt="" hidden><div class="tag"><svg viewBox="0 0 53 34" aria-hidden="true"><path d="M0 31 19 2 24 10 29 0 53 31H41L29 13 25 20 33 31H23L16 22 10 31Z"/></svg> PHOTO-WALK</div><div><div class="tag" id="type"></div><h1 id="title"></h1><p id="why"></p><div id="limit"></div></div></header>
 <article><nav id="tabs"></nav>
+<label id="opening"><input type="checkbox" id="intro" checked> <strong>视频默认含相册建模片头</strong><small>相册选图 → 按住拖入 Codex → 输入愿望 → GPT-6.3 Astra → 蓝紫额度滑块连续拉满至 ∞ → 发送 → 本地点建模（动画示意）</small></label>
 <div id="where"><label for="location" id="where-title">请补充拍摄位置</label><textarea id="location" rows="2" autocomplete="off" placeholder="城市或地区、具体景点。你站在哪儿，朝哪儿拍？"></textarea><small>可以写公共地标，地图点或截图请发回对话。私人场景只写相对位置。不知道或不便透露可留空，按画面保守演绎。</small></div><section><h2><i>01</i>选一种拍法</h2><div id="sets" class="row"></div><p id="summary" aria-live="polite"></p></section>
-<section><h2><i>02</i>增减镜头</h2><div id="moves"></div><p id="continuity">默认一镜到底，多个视角沿同一条路径平稳衔接。</p><details id="cutMenu"><summary>想要分段剪辑？选择允许切镜的位置</summary><div id="cuts"></div></details></section>
+<section><h2><i>02</i>增减镜头</h2><div id="moves"></div><p id="continuity">视角依据充分时优先一镜到底，画面边缘可能拉伸时推荐平稳分镜。</p><details id="cutMenu"><summary>查看推荐，调整切镜位置</summary><div id="cuts"></div></details></section>
 <section><h2><i>03</i>同一个机位，看不同光景</h2><div id="modes"></div><div id="effects"></div></section>
-<div class="fields"><label><input type="checkbox" id="intro"> 相册建模片头</label>
+<div class="fields">
 <select aria-label="片尾" id="outro"><option>英文双句和署名</option><option>回到相册</option><option>无字片尾</option></select>
 <select aria-label="交付方式" id="format"><option>完整有声 MP4＋本地单文件互动 HTML</option><option>仅有声 MP4</option><option>仅本地单文件互动 HTML</option></select></div>
 <textarea id="extra" rows="2" aria-label="补充要求" placeholder="也可以补一句，比如「只往左绕，最后多停两秒」"></textarea>
@@ -28,7 +30,7 @@ article{padding:7px 0}section{margin:0 0 20px}nav,.row,#effects{display:flex;gap
 <script>
 'use strict';
 const data=/*CHOICES*/[], el=x=>document.getElementById(x);
-let c,idx,ids,weather,states,cuts;
+let c,idx,ids,weather,states,cuts,declined;
 const titleRoute={aerial:'全程航拍',ground:'地面取景',indoor:'室内取景',mixed:'组合视角'};
 function buttons(id,items,chosen,fn){
  const root=el(id);root.replaceChildren();
@@ -39,7 +41,7 @@ function buttons(id,items,chosen,fn){
 // Per-stop drafts live only in this tab. Neither locations nor choices persist after closing.
 const drafts=[];
 function remember(){
- drafts[idx]={ids:[...ids],weather,states:[...states],cuts:[...cuts],location:el('location').value,
+ drafts[idx]={ids:[...ids],weather,states:[...states],cuts:[...cuts],declined:[...declined],location:el('location').value,
   intro:el('intro').checked,extra:el('extra').value,format:el('format').selectedIndex,outro:el('outro').selectedIndex};
 }
 function placeLabel(){el('where-title').textContent=el('location').value.trim()?'拍摄位置与朝向':'请补充拍摄位置（可留空）'}
@@ -50,7 +52,7 @@ function start(i,reset=false){
  const draft=reset?null:drafts[i];
  ids=[...(draft?.ids??c.options[0].picks)];weather=draft?.weather??0;
  states=draft?[...draft.states]:c.moods[weather].slice(1);
- cuts=new Set(draft?.cuts??[]);el('cutMenu').open=cuts.size>0;
+ cuts=new Set(draft?.cuts??[]);declined=new Set(draft?.declined??[]);el('cutMenu').open=cuts.size>0;
  el('intro').checked=draft?.intro??c.intro;
  el('location').value=drafts[i]?.location??c.location??'';placeLabel();
  el('title').textContent=c.title;el('type').textContent=titleRoute[c.route];el('why').textContent=c.evidence;el('limit').textContent=c.limit;
@@ -62,13 +64,16 @@ function transitions(){
 }
 function drawCuts(){
  const pairs=transitions();
+ for(const {key} of pairs)if(c.suggested.includes(key)&&!declined.has(key)&&!cuts.has(key)){
+  cuts.add(key);el('cutMenu').open=true;
+ }
  cuts=new Set(pairs.filter(p=>cuts.has(p.key)).map(p=>p.key));
  el('cutMenu').hidden=!pairs.length;el('cuts').replaceChildren();
  for(const {name,key} of pairs){
   const label=document.createElement('label'),check=document.createElement('input');
   check.type='checkbox';check.checked=cuts.has(key);
-  check.onchange=()=>{if(check.checked)cuts.add(key);else cuts.delete(key);changed()};
-  label.append(check,document.createTextNode(name));el('cuts').append(label);
+  check.onchange=()=>{if(check.checked){cuts.add(key);declined.delete(key)}else{cuts.delete(key);declined.add(key)}changed()};
+  label.append(check,document.createTextNode(name+(c.suggested.includes(key)?' · 建议切镜，避免拉伸':'')));el('cuts').append(label);
  }
 }
 function draw(){
@@ -86,9 +91,11 @@ function draw(){
  changed();
 }
 function changed(){
+ el('opening').hidden=el('outro').hidden=el('format').selectedIndex===2;
  const ready=new Set(states).size>=2;
  const blocked=transitions().some(p=>c.levels[p.from]==='air'&&c.levels[p.to]==='ground'&&!cuts.has(p.key));
- el('continuity').textContent=blocked?'从空中连续到地面需要可落地的路线。请调整镜头顺序、选择有依据的落地段，或明确勾选这处切镜。':cuts.size?'仅在勾选的 '+cuts.size+' 处允许切镜，其他视角连续衔接。':'默认一镜到底，多个视角沿同一条路径平稳衔接。';
+ const risk=transitions().some(p=>c.suggested.includes(p.key)&&!cuts.has(p.key));
+ el('continuity').textContent=blocked?'从空中连续到地面需要可落地的路线。请调整镜头顺序、选择有依据的落地段，或明确勾选这处切镜。':risk?'已取消建议切镜。请缩小视角或补图，避免把画面拉长。':cuts.size?'平稳分镜 · '+cuts.size+' 处同向切镜，保持主体比例和环境声连贯。':'优先一镜到底，在有依据的视角内平稳移动。';
  const hint=data.length>1?'切换地点会保留本页选择，请逐站复制并发回原对话。':'选好后，把选择粘贴回原对话。页面不上传照片。';
  const msg=ids.length?ready?hint:'至少保留两种不同光景，才能看到切换。':'请先选择一个镜头。';
  el('msg').textContent=blocked?'请先处理空中与地面的衔接。':msg;el('copy').disabled=blocked||!ids.length||!ready;el('result').hidden=true;el('result').value='';
@@ -99,8 +106,10 @@ el('copy').onclick=async()=>{
  if(el('copy').disabled)return;
  const moves=ids.map(i=>c.moves[i]),fly=moves.some(a=>a[0]==='fpv'),dive=moves.some(a=>a[0]==='dive');
  const landing=c.route==='mixed'?(moves.some(m=>m[0]==='land')?'保留已选落地镜头。':'不拍落地过程。'):'';
- const continuity=cuts.size?'仅允许在「'+transitions().filter(p=>cuts.has(p.key)).map(p=>p.name).join('」「')+'」切镜，其余部分沿同一相机路径连续拍摄。':'同一场景一镜到底，多机位沿同一条相机路径连续过渡，禁止硬切。';
- const text=['用 $photo-walk 按以下选择制作「'+c.title+'」。',el('location').value.trim()?'拍摄位置与朝向为'+el('location').value.trim()+'。':'拍摄位置沿用对话已知信息。缺少地点时仅按画面作艺术演绎，不猜地名。',c.limit,'按顺序拍摄 '+moves.map(m=>m[1]+'（'+m[2]+'）').join(' → ')+ '。', (fly?'保留 FPV':'不加 FPV')+'，'+(dive?'俯冲一次后拉平':'不俯冲')+'。仅用已选镜头。',landing,continuity,'同机位切换 '+states.join(' → ')+'。', (el('intro').checked?'保留':'省去')+'相册建模片头。'+el('outro').value+'。交付'+el('format').value+'。',el('extra').value.trim()].filter(Boolean).join('\n');
+ const risk=transitions().some(p=>c.suggested.includes(p.key)&&!cuts.has(p.key));
+ const continuity=(cuts.size?'仅允许在「'+transitions().filter(p=>cuts.has(p.key)).map(p=>p.name).join('」「')+'」同向切镜，保持真实比例，环境声和画面中的水面运动不断，其余部分连续拍摄。':'优先一镜到底，只在有依据的视角内移动。')+(c.viewSupport==='limited'&&moves.some(m=>m[0]==='top')?'正俯使用独立底图。':'')+(risk?'已取消建议切镜，请先缩小视角或补图，别拉伸画面。':'');
+ const opening=el('opening').hidden?'':el('intro').checked?'保留相册建模片头（动画示意）。按住主图拖入 Codex，输入愿望，展开 GPT-6.3 Astra，蓝紫额度滑块连续拉满至 ∞，发送后接本地点建模。':'省去相册建模片头。';
+ const text=['用 $photo-walk 按以下选择制作「'+c.title+'」。',el('location').value.trim()?'拍摄位置与朝向为'+el('location').value.trim()+'。':'拍摄位置沿用对话已知信息。缺少地点时仅按画面作艺术演绎，不猜地名。',c.limit,'按顺序拍摄 '+moves.map(m=>m[1]+'（'+m[2]+'）').join(' → ')+ '。', (fly?'保留 FPV':'不加 FPV')+'，'+(dive?'俯冲一次后拉平':'不俯冲')+'。仅用已选镜头。',landing,continuity,'同机位切换 '+states.join(' → ')+'。', opening,(el('opening').hidden?'':el('outro').value+'。')+'交付'+el('format').value+'。',el('extra').value.trim()].filter(Boolean).join('\n');
  const field=el('result');field.hidden=false;field.value=text;
  let done=false;try{await navigator.clipboard.writeText(text);done=true}catch{field.select();try{done=document.execCommand('copy')}catch{}}
  if(field.value===text)el('msg').textContent=done?'已复制，回到 Codex 对话粘贴发送即可。':'请复制下方文字，粘贴回 Codex 对话。';
