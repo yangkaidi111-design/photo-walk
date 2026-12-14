@@ -62,6 +62,37 @@ node scripts/make_film.cjs scene.html master.mp4 --width 2160 --supersample 1.5 
 
 逐张核对保存的 JPEG 宽高。预演和正式导出在工作目录生成 `sampling.json`，包含倍率、内部尺寸、目标尺寸和核验帧数。超采样时 `webglBuffer: true` 表示曾观察到主线程 WebGL 缓冲区达到目标内部尺寸。若观察到的缓冲区都偏小则报错。值为 `null` 表示未启用该检查或未观察到缓冲区。主线程检查无法覆盖工作线程、每个离屏目标或贴图来源，仍需逐项核实。保留 `--work` 后可在正式导出的 `report.json` 中复核同一组参数及编码结果。
 
+## 完整展示片默认片头
+
+默认保留[相册操作与本地点建模](directing.md)，全程标注「动画示意」。纯航拍、只走路、无 FPV、参考片和定制路线均保留。只有用户明确要求无片头、纯净直入等才省略。互动 HTML 普通打开可直接操作。
+
+固定模板已含片头。定制路线可在工作区制作 `intro.json`，相对路径从清单目录算起。使用与本片一致的主图、补图、公开标题、提示词和输出宽度。新片选 2–4 张补图，脚本允许旧工程最低 1 张补图。宽度可选 540、720、1080、1440、2160。以下从 Skill 根目录执行，清单和输出参数换成私有工作区的实际路径。
+
+```json
+{
+  "entry": "photos/front.jpg",
+  "extras": ["photos/left.jpg", "photos/right.jpg"],
+  "title": "海岸旅行",
+  "subtitle": "风起时",
+  "prompt": "带我飞过这片海岸。",
+  "width": 1080
+}
+```
+
+```sh
+node scripts/render_intro.cjs --config intro.json --out 新目录
+```
+
+先看 `proof.jpg`，再播放 `intro.mp4`。它覆盖前 4.3 秒，即 30 fps 的第 0–128 帧。第 129 帧起由本项目接同一张主图铺满、线框沿本地轮廓展开及所选场景。把片头纳入整片绝对时间线，匹配宽高与帧率，片头已有操作声，合入全长音轨时避免重复。已有完整片头时不要重复拼接。
+
+标准内置片头会抽查前 4.3 秒画面。旧工程若先导出正片、稍后外接片头，仅在中间版本同时写 `intro:false, introPending:true`。这表示待拼接，不能把它当成最终成片。拼接并完成混音后，逐版运行以下检查。
+
+```sh
+node scripts/render_intro.cjs --check 完整成片.mp4 --out 新验片目录
+```
+
+**交付前从最终 MP4 的第 0 帧起抽帧并播放前 6 秒。** 逐版核对首屏有本次照片、光标按住后主图随动、拖入 Codex 松手出现同图附件、逐字输入、GPT-6.3 Astra 面板可读、蓝紫额度滑块连续拉满至 ∞、发送后进入本地点建模。听拖放、输入与发送反馈。若黑屏、空附件、错图、缺步骤或界面遮挡，修正后重新验片。不能仅靠事件表或单独的片头样张判定通过。
+
 ## 非雪景素材
 
 制作三维场景时可以在工作区复制 assets/winter 的模板作起点。src/album.js 提供相册和拖图，src/ending.js 提供[英文片尾](ending.md)，src/liquid.js 提供滑杆，src/meshflash.js 提供与地形配合的线框示例。移植时一起处理依赖，包括机位、几何、镜头区间、天气、控件名称和音频事件。按素材替换室内、街道、海岸等实物和声音。合适的做法是先匹配原图机位，再建允许后退看见的空间。
@@ -72,18 +103,18 @@ node scripts/make_film.cjs scene.html master.mp4 --width 2160 --supersample 1.5 
 
 ## 按确认后的分镜验收
 
-由制作助手把用户确认的路线、镜头和片头选择写入定制 HTML。新工程使用 `albumRoute` 和 `albumPlan`，在 `albumReady` 前初始化好。片长按需要设置。镜头范围为整片绝对秒数，含起点、不含终点，按时间排列。同一场景默认一镜到底，所有视角按同一相机路径连续经过。下面是一段连续 12 秒的纯航拍示例，没有片头、FPV、落地或步行。
+由制作助手把用户确认的路线、镜头和片头选择写入定制 HTML。新工程使用 `albumRoute` 和 `albumPlan`，在 `albumReady` 前初始化好。片长按需要设置。镜头范围为整片绝对秒数，含起点、不含终点，按时间排列。视角覆盖充分时优先一镜到底。远眺海岬或隔海看岛缺中间角度时优先分镜。下面是含默认片头的 50 秒纯航拍示例。前 5.6 秒为相册操作与建模，之后全程在空中，无 FPV、落地或步行。
 
 ```js
-window.albumDuration = 12;
+window.albumDuration = 50;
 window.albumRoute = "aerial";
 window.albumPlan = {
-  route: window.albumRoute, fpv: false, intro: false, scenes: ["日光","蓝调","入夜"],
+  route: window.albumRoute, fpv: false, intro: true, scenes: ["日光","蓝调","入夜"],
   shots: [
-    {kind: "high", start: 0, end: 4},
-    {kind: "dive", start: 4, end: 8},
-    {kind: "orbit", start: 8, end: 9.5},
-    {kind: "light", start: 9.5, end: 12}
+    {kind: "high", start: 5.6, end: 15},
+    {kind: "dive", start: 15, end: 23},
+    {kind: "orbit", start: 23, end: 32},
+    {kind: "light", start: 32, end: 50}
   ]
 };
 window.albumEvents = [];
@@ -100,22 +131,23 @@ window.albumEvents = [];
 
 - `land` 只适用于 mixed。按 30 fps 记录相机离地高度 clearance，平地可用 y。起点比结束至少高 0.5 米，末段 20% 的平均单帧高度变化不超过全段峰值的 80%，结束高度大于 0.1 米且不超过 2.5 米。在段内记录 land、landing 或 touchdown。用户明确选择切镜到地面时不需要落地段，在地面段开头标明 `cutBefore: true`。所有落地、互动和光景事件须落在对应时段内，光景名称和顺序按全片核对。
 - 新做的完整片在 scenes 写入确认的光景名称及顺序。开启光景时将每档实际生效的时间与 name 记录在 light 或 mode 事件，首档也记录。若用户明确不要切换，省略 scenes 和 light 段。旧项目不声明 scenes 时保留兼容。
-- `dive` 表示从高处下降后抬头拉平。它和穿越镜头 `fpv` 独立。仅当选择了 FPV 才填 `fpv: true` 并安排相应时段。`intro` 按用户是否保留片头填写。新分镜不套用固定片长和模型名检测，人工检查所选开场。
+- `dive` 表示从高处下降后抬头拉平。它和穿越镜头 `fpv` 独立。仅当选择了 FPV 才填 `fpv: true` 并安排相应时段。`intro` 默认填 `true`。仅当用户明确省去片头时同时填 `intro:false, introOptOut:true`，切勿用 `introPending` 表示用户取消。必须人工复查最终开场。
 - 事件在动作发生时写入 `window.albumEvents`。例如开灯时加入 `{t: 2.1, type: "interaction"}`。每个 `interact` 镜头内必须有 `interaction`，每个 `walk` 有 `step`，每个 `light` 有 `light` 或 `mode`。走路、FPV 事件必须在对应时段内。纯航拍禁止 `land`、`landing`、`touchdown`。全片混音由制作助手另做，正式导出传 `--audio`，预演可省略。新路线不调用雪谷混音。
 - 所有连续分镜及中间间隙按 30 fps 从 `window.albumCamera()` 读取真实相机，包含静止观察、互动和换光。静止时照实记录相同位置。独立单段的静止观察或互动可省略读数。飞行、落地和步行始终记录。只在平坦地表或海面设为 Y=0 时可省略 `clearance`，脚本会以 y 估算并提示。其余情况提供相机离当前地表或水面的高度，单位米。参考下方相机函数，加入 `clearance: p.y - surfaceY(p.x, p.z)`，其中 `surfaceY` 与场景地形及浪面共用。
 - 这些是动画检查值。高空斜俯拍和顶视至少半段分别向下看 15° 和 65°，余高至少 3 米，位移至少 0.25 米。环绕检查水平弧线，穿越检查水平位移。俯冲从至少 3 米余高开始，垂直下降至少 1.5 米。保留加速前的入段，取全段前 12% 的平均下降速度作起点，前 80% 内最快同长窗口至少再快 10%。末段 20% 平均下降速度降至该峰值的 80% 以下，抬头至少 10° 并拉平。飞行帧余高须大于 0.1 米。只有选了步行才检查落脚和水平移动。脚本不能判定真实地形、障碍物、拍摄安全、画面遮挡、实际混音或交互效果。
 
 ```sh
 node scripts/make_film.cjs /project/scene.html /project/test.mp4 --width 540 --proof --work /project/check
-node scripts/check_shots.cjs /project/check/plan.json /project/check/camera.json /project/check/events.json 12
+node scripts/check_shots.cjs /project/check/plan.json /project/check/camera.json /project/check/events.json 50
 node scripts/make_film.cjs /project/scene.html /project/film.mp4 --audio /project/mix.wav --width 2160 --work /project/full
 ```
 
-预演仍按时间顺序推进整条动画，防止漏记短暂事件。每镜保留首尾和中间抽帧，交界处额外保留相邻帧，另存 `plan.json`、`camera.json`、`events.json`、`shots-check.json`。上述第二条可独立复查，末尾 12 换成实际片长。逐段看片，核对主体是否清晰、转向和切镜是否合意、互动是否产生结果。核对纯航拍音轨中没有混入脚步。
+预演仍按时间顺序推进整条动画，防止漏记短暂事件。每镜保留首尾和中间抽帧，交界处额外保留相邻帧，另存 `plan.json`、`camera.json`、`events.json`、`shots-check.json`。上述第二条可独立复查，末尾 50 换成实际片长。逐段看片，核对主体是否清晰、转向和切镜是否合意、互动是否产生结果。核对纯航拍音轨中没有混入脚步。
 
-## 一镜到底的验收
+## 连续路径和分镜切换的验收
 
-- 把每段作为同一相机路径的一个区间，速度、姿态、视场角在边界连续。时间留白也需补算真实相机。只有用户明确同意该处切镜或另起地点章节时，才在后一段填写 `{kind:"look",start:12,end:16,cutBefore:true}`。仅这一处断开检查，不能给首段加切镜。默认不填。片头和片尾图文可在三维路径外。
+- 每个连续段沿同一相机路径运动，速度、姿态、视场角在边界连续。时间留白也需补算真实相机。只有用户明确同意该处切镜或另起地点章节时，才在后一段填写 `{kind:"look",start:12,end:16,cutBefore:true}`。仅这一处断开检查，不能给首段加切镜。默认不填。片头和片尾图文可在三维路径外。
+- 视角依据有限时在计划填 `viewSupport:"limited"`，各航拍镜头用 `plateId` 记录实际底图或模型编号。例如 `{kind:"high",start:5.6,end:12,plateId:"oblique"}` 后接 `{kind:"top",start:12,end:18,plateId:"overhead",cutBefore:true}`。正俯必须独立，换底图时标切镜。覆盖充分可用 `continuous`，旧计划可省略。脚本只校验声明。按[画质检查](quality.md)核实真实比例、运动方向、水面和声音。
 - 检查报告的 `joins` 列出每个交界、获准切镜标记及连续交界的测量值。检查前后各三帧及中间所有帧。按世界四元数比较朝向，绕过 ±180° 不应误报。每帧转动上限 5°，视场角变化上限 1.5°。交界处旋转增量和视场角增量的变化分别以 0.5° 和 0.25° 为基础容差，再加相邻较大增量的 10%。
 - 位置检查会参考前后各四帧的典型步长和速度变化。逐帧比较三维位移向量，区分持续高速俯冲、平滑起停与孤立瞬移。高空还参考局部余高。脚本只能检查提交的相机读数。实际回放每处交界前后各半秒，检查同一地标、地平线、光向、尺度、背景和遮挡。严禁用不同画面叠化掩盖断点。
 
