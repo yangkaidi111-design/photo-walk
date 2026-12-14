@@ -13,7 +13,11 @@ function validatePlan(plan,duration,route=plan?.route){
  requireThat(Number.isFinite(duration)&&duration>0&&Number.isSafeInteger(Math.round(duration*FPS)),'缺少有效片长。');
  requireThat(plan&&['aerial','mixed','indoor','ground'].includes(route)&&plan.route===route,'albumPlan.route 应与 albumRoute 一致，可选 aerial、mixed、indoor、ground。');
  requireThat(typeof plan.fpv==='boolean'&&typeof plan.intro==='boolean','fpv 和 intro 必须明确填 true 或 false。');
+ const omit=plan.introOptOut===true,pending=plan.introPending===true;
+ requireThat(Number(plan.intro)+Number(omit)+Number(pending)===1,
+  '完整展示片默认含片头。仅用户明确不要时可填 intro:false, introOptOut:true。准备外接片头的中间文件请标注 introPending:true。');
  requireThat(Array.isArray(plan.shots)&&plan.shots.length,'请按用户选择填写 shots 镜头数组。');
+ requireThat(plan.viewSupport===undefined||['continuous','limited'].includes(plan.viewSupport),'viewSupport 请选择 continuous 或 limited。');
  if(plan.scenes!==undefined)requireThat(Array.isArray(plan.scenes)&&plan.scenes.length>=2&&plan.scenes.every(x=>typeof x==='string'&&x.trim())&&new Set(plan.scenes.map(x=>x.trim())).size>=2,'所选光景至少需两种不同状态。');
  let last=0,airborne=false;
  const shots=plan.shots.map((shot,i)=>{
@@ -23,6 +27,9 @@ function validatePlan(plan,duration,route=plan?.route){
   last=end;
   requireThat(shot.cutBefore===undefined||typeof shot.cutBefore==='boolean',tag+' cutBefore 必须是布尔值。');
   const cutBefore=shot.cutBefore===true;
+  const plateId=shot.plateId;
+  requireThat(plateId===undefined||(typeof plateId==='string'&&plateId.trim()===plateId&&plateId.length>0),tag+'底图编号 plateId 无效。');
+  if(plan.viewSupport==='limited'&&air.has(kind))requireThat(plateId,tag+'视角依据有限，请为航空镜头标注底图编号 plateId。');
   requireThat(!cutBefore||i>0,'首段前没有分镜交界，请移除 cutBefore。');
   if(cutBefore)airborne=false;
   if(route==='mixed'&&airborne&&ground.has(kind))
@@ -36,11 +43,18 @@ function validatePlan(plan,duration,route=plan?.route){
   const first=frame(start),stop=Math.min(frame(end),Math.round(duration*FPS));
   const camera=air.has(kind)||kind==='walk'||kind==='land'||route==='aerial';
   requireThat(stop-first>=(kind==='dive'?4:['orbit','land'].includes(kind)?3:camera&&kind!=='light'?2:1),tag+'可供检查的帧数不足。');
-  return {kind,start,end,first,stop,camera,cutBefore,recordStart:first};
+  return {kind,start,end,first,stop,camera,cutBefore,plateId,recordStart:first};
  });
+ if(plan.intro)requireThat(shots[0].first>=129,'片头需要预留至少 4.3 秒，之后接本地建模和镜头。');
+ if(plan.viewSupport==='limited'){
+  const top=new Set(shots.filter(s=>s.kind==='top').map(s=>s.plateId));
+  requireThat(!shots.some(s=>air.has(s.kind)&&s.kind!=='top'&&top.has(s.plateId)),'视角依据有限，正俯须有独立底图。');
+ }
  // Even static scenes need actual readings on both sides of a continuous join.
  for(let i=1;i<shots.length;i++){
   const a=shots[i-1],b=shots[i];
+  if(!b.cutBefore&&!b.plateId)b.plateId=a.plateId;
+  if(a.plateId&&b.plateId&&a.plateId!==b.plateId)requireThat(b.cutBefore,'底图改变时须按确认方案标记 cutBefore，禁止强行拉伸过渡。');
   if(b.cutBefore)continue;
   a.camera=b.camera=true;
   b.recordStart=a.stop;

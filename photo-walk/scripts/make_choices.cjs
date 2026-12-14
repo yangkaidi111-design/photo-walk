@@ -6,6 +6,7 @@ const valid=(ok,text)=>{if(!ok)throw Error(text)};
 const str=s=>typeof s==='string'&&s.trim().length>0;
 function prepare(c,dir){
  valid(c&&['indoor','ground','mixed','aerial'].includes(c.route),'请填写适合素材的路线。');
+ valid(c.intro===undefined||typeof c.intro==='boolean','intro 必须是布尔值。完整展示片默认含片头。');
  valid([c.title,c.evidence,c.limit].every(str),'缺少主题、照片依据或范围。');
  const air=['high','top','orbit','dive','fpv'],ground=['look','walk','interact'];
  const kinds=c.route==='mixed'?[...air,'land',...ground]:c.route==='aerial'?air:ground;
@@ -21,9 +22,19 @@ function prepare(c,dir){
    const p=readPhoto(fs.readFileSync(target),'预览图');
    poster='data:image/'+p.mime+';base64,'+p.data.toString('base64');
  }
- // Classify each move for an air-to-ground continuity check. No cut is preselected.
+ // Use the reviewed coverage and edge risks, never infer geometry from a place name.
  const levels=c.moves.map(([kind])=>air.includes(kind)?'air':kind==='land'?'land':'ground');
- return {title:c.title,location:str(c.location)?c.location.trim():'',evidence:c.evidence,limit:c.limit,route:c.route,moves:c.moves.map(a=>a.slice(0,3)),levels,options:c.options.map(({title,picks})=>({title,picks})),moods,poster,intro:c.intro===true};
+ const {viewSupport='continuous',edgeRisk=[]}=c;
+ valid(['continuous','limited'].includes(viewSupport),'viewSupport 请选择 continuous 或 limited。');
+ valid(Array.isArray(edgeRisk)&&edgeRisk.every(pair=>Array.isArray(pair)&&pair.length===2&&pair[0]!==pair[1]&&pair.every(i=>Number.isInteger(i)&&c.moves[i])&&levels[pair[0]]===levels[pair[1]]),'edgeRisk 应列出同类视角间可能拉伸的镜头编号对。');
+ const suggested=new Set();
+ for(const [a,b] of edgeRisk){suggested.add(a+'-'+b);suggested.add(b+'-'+a)}
+ if(viewSupport==='limited')c.moves.forEach(([kind],a)=>{
+   if(kind==='top')levels.forEach((level,b)=>{
+     if(level==='air'&&c.moves[b][0]!=='top'){suggested.add(a+'-'+b);suggested.add(b+'-'+a)}
+   });
+ });
+ return {title:c.title,location:str(c.location)?c.location.trim():'',evidence:c.evidence,limit:c.limit,route:c.route,moves:c.moves.map(a=>a.slice(0,3)),levels,viewSupport,suggested:[...suggested],options:c.options.map(({title,picks})=>({title,picks})),moods,poster,intro:c.intro!==false};
 }
 function make(src,out){
  valid(src&&out&&/\.html?$/i.test(out),'用法  node scripts/make_choices.cjs brief.json choices.html');

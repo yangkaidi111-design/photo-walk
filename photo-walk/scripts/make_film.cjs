@@ -190,7 +190,7 @@ async function capture(api,p,html,dir,winter){
    else verify(!has('shutter',44,50)&&!has('uiAlbum',44,50),'英文或纯景片尾不应混入相册声效');
    verify(events.some(v=>v.type==='step'&&v.backward),'缺少后退脚步');
   }
-  return {frames,seconds:frames/fps,eventsFile,sampling}
+  return {frames,seconds:frames/fps,eventsFile,sampling,introMode:planned&&plan.introPending?'pending':planned&&plan.introOptOut?'omit':'full'}
  }finally{await instance.close()}
 }
 async function main(){
@@ -211,7 +211,7 @@ async function main(){
  console.log('内部渲染',p.renderWidth,'×',p.renderHeight,'，超采样',p.supersample,'倍，目标成片',p.width,'×',p.height);
  const html=winter?path.join(d,'scene.html'):p.input;
  if(winter)command(process.execPath,[path.join(root,'assets','winter','make.cjs'),p.input,html]);
- const {frames,seconds,eventsFile,sampling}=await capture(api,p,html,d,winter);
+ const {frames,seconds,eventsFile,sampling,introMode}=await capture(api,p,html,d,winter);
  if(p.proof){console.log('仅完成内部渲染尺寸抽帧，请检查工作目录中 frames、sampling.json 与 events.json。');return}
  const wav=p.audio||path.join(d,'mix.wav');
  if(!p.audio)command(python,['-B',path.join(__dirname,'mix_film.py'),eventsFile,wav,String(seconds)]);
@@ -228,9 +228,11 @@ async function main(){
  console.log('正在编码');try{encode(mac)}catch(err){if(!mac)throw err;console.log('改用软件 HEVC 编码');encode(false)}
  const {streams}=inspect(staging),v=streams.find(s=>s.codec_type==='video'),a=streams.find(s=>s.codec_type==='audio');
  verify(v&&a&&v.width===p.width&&v.height===p.height&&+v.nb_frames===frames&&v.r_frame_rate==='30/1'&&Math.abs(+v.duration-seconds)<.04&&Math.abs(+a.duration-seconds)<.04&&a.channels===2,'帧数、尺寸或声音时长检查失败');
- const report={seconds,frames,...sampling,fps:30,video:v.codec_name,audio:a.codec_name,channels:a.channels};
+ const opening=introMode==='full'?require('./render_intro.cjs').checkIntro(staging,path.join(d,'intro-proof.jpg')):null;
+ if(opening&&!p.dir)publish(path.join(d,'intro-proof.jpg'),p.out+'.intro.jpg');
+ const report={introMode,opening,seconds,frames,...sampling,fps:30,video:v.codec_name,audio:a.codec_name,channels:a.channels};
  fs.writeFileSync(path.join(d,'report.json'),JSON.stringify(report,null,2));publish(staging,p.out);
- console.log('完整成片已写入',p.out,report);
+ console.log(introMode==='pending'?'仅为中间正片。请拼接片头并用 render_intro.cjs --check 复查最终视频。':'完整成片已写入',p.out,report);
  if(!p.dir)fs.rmSync(d,{recursive:true,force:true});
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1});
