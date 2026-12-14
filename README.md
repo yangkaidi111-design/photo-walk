@@ -2,19 +2,25 @@
 
 用同一组旅行照片做出两份作品。**完整有声 MP4** 可以直接播放，**本地单文件互动 HTML** 让你亲手换光景、操作选定的物件。先让 Codex 看图推荐，你来选拍法和光景，确认后才制作。
 
+## 一行安装
+
+电脑上已有 Node.js 和 Git 时，在项目目录打开终端，运行下面这行。如果提示选择工具，选 Codex。
+
+```bash
+npx skills add yangkaidi111-design/photo-walk
+```
+
+安装后打开这个项目，附上同一地点 3–5 张照片，有同地视频就一起发。在 Codex 里输入下面这句。
+
+> 用 $photo-walk 看这组照片，先推荐拍法和光景，等我选好再做。
+
+只想安装到当前项目的 Codex 时，命令末尾可加 `-a codex`。如需跨项目使用，可加 `-g -a codex`。如当前对话暂未识别新技能，请开新对话或重启 Codex。
+
 **[下载 photo-walk.zip](./photo-walk.zip?raw=true)**　·　[中文使用说明](./photo-walk/references/getting-started.md)　·　[选景示例](./photo-walk/references/scene-choice.md)
 
 **[直接看 50 秒参考片](./photo-walk/assets/reference.mp4)**　安装包已包含有声示范。运行时会先分析镜头、拖动光景和音乐节奏。你也可以另发参考片，拍摄地点和动作始终按自己的素材与选择来定。[参考视频用法](./photo-walk/references/video-reference.md)
 
 **完整展示片默认包含相册片头。** 从本次相册选照片，按住拖进 Codex，输入愿望，打开 GPT-6.3 Astra 面板，把蓝紫滑块一路拖到 ∞，发送后从原图进入本地点的建模。画面标注「动画示意」，不会更改账户额度。步行、室内和纯航拍都保留。明确说「不要片头」才省略。随附[独立片头脚本](./photo-walk/scripts/render_intro.cjs)和[成片验收方法](./photo-walk/references/full-film.md)。
-
-## 复制到电脑端 Codex
-
-和同一地点的 3–5 张不同角度照片一起发。有同地视频就一起附上。
-
-> 请从 https://github.com/yangkaidi111-design/photo-walk 安装或更新仓库里的 photo-walk 技能，检查本机环境，缺什么告诉我怎么装。然后用 $photo-walk 看我发的照片和视频，先问清地点、站位和方向，推荐拍法和光景。等我选好，再做带相册拖图、额度拉满和建模片头的有声短片和互动网页。
-
-已安装可直接用 `$photo-walk`。如果刚安装的技能还没被识别，开新对话再试。如仍未识别，重启 Codex。
 
 ## 手动安装
 
